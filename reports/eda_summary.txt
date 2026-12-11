@@ -1,0 +1,34 @@
+Loaded 6,362,620 transactions, 21 columns
+
+[1] Class imbalance: 8,213 fraud vs 6,354,407 genuine -> fraud rate 0.1291%
+    A model that ALWAYS says 'genuine' would be 99.87% accurate and catch zero fraud. So accuracy is the wrong metric; we use precision, recall and PR-AUC.
+
+[2] Fraud by transaction type:
+                  transactions  frauds  fraud_rate_pct
+transaction_type                                      
+CASH_OUT               2237500    4116        0.183955
+PAYMENT                2151495       0        0.000000
+CASH_IN                1399284       0        0.000000
+TRANSFER                532909    4097        0.768799
+DEBIT                    41432       0        0.000000
+    -> Fraud occurs ONLY in: ['CASH_OUT', 'TRANSFER']. The model will be trained on these types.
+
+[3] Median amount (TRANSFER + CASH_OUT): genuine 171,034 vs fraud 441,423 (2.6x larger)
+
+[4] Highest fraud rate at hour 4: 22.30% (overall 0.129%)
+
+[5] Rule-based system flagged 16 of 8,213 frauds -> recall 0.19%. It misses almost everything.
+
+[6] Sender account emptied: genuine 42.7% vs fraud 97.6%
+    Receiver balance does not add up: genuine 9.6% vs fraud 51.6%
+    -> Balance columns separate the classes almost perfectly. The dataset authors warn this is an artefact (fraudulent transactions were cancelled), i.e. DATA LEAKAGE. train_model.py measures models with and without these columns.
+
+[7] Correlation of each feature with is_fraud:
+sender_balance_before      0.348
+amount                     0.071
+receiver_balance_error     0.070
+sender_balance_after       0.064
+hour_of_day               -0.043
+sender_balance_error      -0.017
+receiver_balance_before   -0.015
+receiver_balance_after    -0.009
