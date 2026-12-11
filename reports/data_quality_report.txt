@@ -1,0 +1,33 @@
+======================================================================
+DATA CLEANING AND VALIDATION REPORT (Python)
+======================================================================
+Loading SQL-cleaned file: paysim_clean.csv
+Rows: 6,362,620   Columns: 21   (cleaned by MySQL)
+
+--- Validation checks (all should be 0) ---
+  Missing values (all columns)              0   OK
+  Duplicate transaction IDs                 0   OK
+  Negative amounts                          0   OK
+  Unknown transaction types                 0   OK
+  Hours outside 0-23                        0   OK
+  Target not 0/1                            0   OK
+
+--- Cross-check: SQL cleaning vs pandas cleaning ---
+  Rows   -> SQL: 6,362,620   pandas: 6,362,620
+  Frauds -> SQL: 8,213   pandas: 8,213
+  Result: MATCH
+
+--- Writing Excel sample of the original data (100,000 rows) ---
+  Saved paysim_original_sample.xlsx (fraud rows in sample: 141)
+
+Memory: 1,474 MB -> 770 MB (48% smaller)
+Saved paysim_clean.parquet
+
+--- Summary ---
+  Fraud rate: 0.1291% (8,213 frauds out of 6,362,620)
+  Fraud count by type:
+    CASH_IN           0
+    CASH_OUT      4,116
+    DEBIT             0
+    PAYMENT           0
+    TRANSFER      4,097

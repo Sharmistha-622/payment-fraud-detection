@@ -2,6 +2,8 @@ venv/
 data/*.csv
 data/*.xlsx
 data/*.zip
+data/*.parquet
+reports/test_predictions.csv
 __pycache__/
 .ipynb_checkpoints/
 .DS_Store
