@@ -48,29 +48,41 @@ data/paysim_clean.parquet
 | Git / GitHub | Version control with daily commits | Reproducibility and visible progress |
 
 ## Key results
-*(Fill in from your own run: `reports/model_comparison.csv`, `reports/eda_summary.txt`, `r_analysis/r_results.txt`.)*
 
-| Model | Features | Precision | Recall | PR-AUC |
-|---|---|---|---|---|
-| Rule-based system (`isFlaggedFraud`) | rules | | | n/a |
-| Logistic Regression | leak-free | | | |
-| Random Forest | leak-free | | | |
-| **XGBoost (deployed)** | **leak-free** | | | |
-| XGBoost | full (leaky) | | | |
+**Data:** 6,362,620 transactions, 8,213 frauds (0.129%). Fraud occurs only in TRANSFER (4,097) and CASH_OUT (4,116).
 
-Main findings:
-1. Fraud occurs only in TRANSFER and CASH_OUT transactions.
-2. Fraudulent amounts are much larger than genuine ones (Wilcoxon test, p < 0.05).
-3. The rule-based system catches well under 1% of fraud.
-4. Balance columns separate fraud almost perfectly, which is evidence of data leakage, so the deployed model is the leak-free one.
+| Model | Features | Precision | Recall | PR-AUC | Frauds caught (test set, of 1,643) |
+|---|---|---|---|---|---|
+| Rule-based system (`isFlaggedFraud`) | rules | 100% | 0.18% | n/a | 3 |
+| Logistic Regression | leak-free | 12.9% | 25.3% | 0.045 | 415 |
+| Random Forest | leak-free | 64.1% | 32.4% | 0.335 | 533 |
+| **XGBoost (deployed)** | **leak-free** | **60.0%** | **34.3%** | **0.378** | **563** |
+| XGBoost | full (leaky) | 100% | 99.6% | 0.998 | 1,637 |
+
+**Main findings**
+1. **SQL:** fraud is only in TRANSFER and CASH_OUT, worth 12.06 billion (1.05% of all value moved). The existing rule system caught only 16 of 8,213 frauds (recall 0.19%).
+2. **SQL:** 4,272 fraudulent TRANSFER → CASH_OUT pairs with the same amount in the same hour reveal the "move to a mule account, then cash out" pattern.
+3. **R statistics:** fraud amounts are significantly larger (Wilcoxon p < 2.2e-16; median 441K vs 171K). Night transactions (00-05) have 4.6% fraud vs 0.1% by day. Logistic regression odds ratios: night 95.9, TRANSFER 2.3, log(amount) 1.5.
+4. **Data leakage:** models using balance columns reach 99.6% recall, but the dataset authors state fraudulent transactions were cancelled, so these columns reveal the label. The deployed model uses only information available when a payment is made.
+5. **Result:** the leak-free XGBoost catches 563 frauds on the test set vs 3 for the rule system (about 190x more), with 60% of alerts being real fraud.
+6. **Accuracy is misleading:** the leak-free model is 99.74% accurate yet misses 66% of fraud, which is why precision, recall and PR-AUC were used.
+
+**Engineering notes**
+- SQL cleaning was cross-checked against an independent pandas implementation (identical row and fraud counts).
+- A `ROW_NUMBER()` de-duplication over 11 columns × 6.3M rows exhausted laptop memory, so duplicates were first proven to be zero with a `GROUP BY` check and the expensive step was dropped (`sql/01b_build_clean_table.sql`).
+- The 6.3M-row bulk load ran from the `mysql` command line because MySQL Workbench blocks `LOAD DATA LOCAL INFILE` by default.
+- An `int8` overflow bug in a fraud-count sum was caught and fixed by keeping flag columns as `int32`.
 
 ## How to reproduce
 ```bash
 python3.12 -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt pymysql
 # put the Kaggle CSV at data/paysim.csv, then:
-# run sql/01_load_and_clean.sql and sql/02_analysis.sql in MySQL Workbench, then:
-python src/export_from_mysql.py
+mysql -u root -e "CREATE DATABASE IF NOT EXISTS fraud_db; SET GLOBAL local_infile = 1;"
+# run the table definition + LOAD DATA from sql/01_load_and_clean.sql via: mysql --local-infile=1 -u root fraud_db
+mysql -u root < sql/01b_build_clean_table.sql
+# run sql/02_analysis.sql in MySQL Workbench
+MYSQL_USER=root python src/export_from_mysql.py
 python src/data_cleaning.py
 python src/eda.py
 Rscript r_analysis/fraud_statistics.R
@@ -95,7 +107,8 @@ The Power BI dashboard is built by following [docs/POWER_BI_GUIDE.md](docs/POWER
 
 ## Project progress
 - [x] Day 1 (Dec 1): environment setup, dataset, repository
-- [ ] Day 2 (Dec 11): SQL cleaning and analysis, Python validation
-- [ ] Day 3 (Dec 12): EDA in Python, statistical tests in R
-- [ ] Day 4 (Dec 13): machine learning models and Streamlit app
-- [ ] Day 5 (Dec 14): Power BI dashboard, screenshots, submission
+- [x] Day 2 (Dec 11): MySQL loading, cleaning, 12 business queries, Python validation
+- [x] Day 2 (Dec 11): EDA charts, R hypothesis tests
+- [x] Day 2 (Dec 11): machine learning models and Streamlit app
+- [ ] Day 3: Power BI dashboard
+- [ ] Day 4: Google Drive submission
