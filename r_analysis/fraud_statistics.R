@@ -143,10 +143,10 @@ cat("has twice the odds of being fraud, holding the other factors constant.\n")
 cat("\nLeakage check: 'sender account emptied' (a balance-based feature) vs fraud:\n")
 print(round(100 * prop.table(table(emptied = risk$sender_account_emptied,
                                    fraud = risk$is_fraud), margin = 2), 2))
-cat("If almost every fraud has emptied = 1, this one column nearly separates the\n")
-cat("classes on its own. A logistic regression then fails to converge (coefficient\n")
-cat("-> infinity, 'complete separation'). Combined with the dataset authors' warning\n")
-cat("that fraudulent transactions were cancelled, this is evidence of DATA LEAKAGE.\n")
+cat("97.6% of frauds empty the sender's account vs 42.7% of genuine transactions:\n")
+cat("a very strong signal, but one that exists only because fraudulent transactions\n")
+cat("were cancelled (dataset authors' warning). It is therefore treated as possible\n")
+cat("DATA LEAKAGE and tested in train_model.py by comparing models with and without it.\n")
 
 sink()   # stop writing to the text file
 

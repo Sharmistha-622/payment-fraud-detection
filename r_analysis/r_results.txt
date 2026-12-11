@@ -1,0 +1,129 @@
+=====================================================================
+ STATISTICAL ANALYSIS OF PAYMENT FRAUD (R)
+=====================================================================
+Rows loaded: 6,362,620
+
+---------------------------------------------------------------------
+TEST 1: Chi-square test of independence
+H0: transaction type and fraud are independent
+H1: the fraud rate depends on the transaction type
+---------------------------------------------------------------------
+          
+                 0       1
+  CASH_IN  1399284       0
+  CASH_OUT 2233384    4116
+  DEBIT      41432       0
+  PAYMENT  2151495       0
+  TRANSFER  528812    4097
+
+	Pearson's Chi-squared test
+
+data:  tab_type
+X-squared = 22083, df = 4, p-value < 2.2e-16
+
+Cramer's V = 0.059  |  Verdict: REJECT H0 (significant)
+
+---------------------------------------------------------------------
+TEST 2: Wilcoxon rank-sum (Mann-Whitney U) test, TRANSFER + CASH_OUT
+H0: fraud and genuine amounts come from the same distribution
+H1: fraud amounts tend to be LARGER
+Why non-parametric? Amounts are heavily right-skewed, so a t-test's
+normality assumption fails. Wilcoxon compares ranks instead of means.
+---------------------------------------------------------------------
+     class       n    mean median
+    <char>   <int>   <num>  <num>
+1:   Fraud    8213 1467967 441423
+2: Genuine 2762196  314115 171034
+
+	Wilcoxon rank sum test with continuity correction
+
+data:  fraud_amt and genuine_amt
+W = 561044957, p-value < 2.2e-16
+alternative hypothesis: true location shift is greater than 0
+
+P(fraud amount > genuine amount) = 0.683  |  Verdict: REJECT H0 (significant)
+
+For comparison, Welch t-test on log(amount) (log makes it closer to normal):
+
+	Welch Two Sample t-test
+
+data:  log1p(fraud_amt) and log1p(genuine_amt)
+t = 44.225, df = 8753.7, p-value < 2.2e-16
+alternative hypothesis: true difference in means is greater than 0
+95 percent confidence interval:
+ 0.9274649       Inf
+sample estimates:
+mean of x mean of y 
+ 12.89203  11.92873 
+
+
+---------------------------------------------------------------------
+TEST 3: Two-proportion test, night (00-05) vs day (06-23)
+H0: the fraud rate at night equals the fraud rate during the day
+H1: the fraud rates differ
+---------------------------------------------------------------------
+   period frauds       n fraud_rate_pct
+   <char>  <int>   <int>          <num>
+1:    Day   6159 6318182         0.0975
+2:  Night   2054   44438         4.6222
+
+	2-sample test for equality of proportions with continuity correction
+
+data:  night$frauds out of night$n
+X-squared = 70043, df = 1, p-value < 2.2e-16
+alternative hypothesis: two.sided
+95 percent confidence interval:
+ -0.04721055 -0.04328324
+sample estimates:
+      prop 1       prop 2 
+0.0009748057 0.0462217021 
+
+Verdict: REJECT H0 (significant)
+
+---------------------------------------------------------------------
+TEST 4: Logistic regression (glm) on TRANSFER + CASH_OUT
+Model: is_fraud ~ log(amount) + night + type   (leak-free features only)
+Sampling: ALL frauds + 200,000 random genuine rows (case-control design).
+This changes the intercept but NOT the odds ratios, which is what we interpret.
+---------------------------------------------------------------------
+
+Call:
+glm(formula = is_fraud ~ log_amount + night + is_transfer, family = binomial, 
+    data = model_data)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept) -9.07647    0.13785  -65.84   <2e-16 ***
+log_amount   0.43065    0.01125   38.30   <2e-16 ***
+night        4.56278    0.05048   90.39   <2e-16 ***
+is_transfer  0.82789    0.02949   28.07   <2e-16 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 69200  on 208212  degrees of freedom
+Residual deviance: 53938  on 208209  degrees of freedom
+AIC: 53946
+
+Number of Fisher Scoring iterations: 6
+
+
+Odds ratios with 95% confidence intervals:
+        term odds_ratio ci_low ci_high   p_value
+  log_amount       1.54   1.50    1.57 7.24e-321
+       night      95.85  86.82  105.82  0.00e+00
+ is_transfer       2.29   2.16    2.42 2.28e-173
+
+Reading example: an odds ratio of 2.0 for 'night' means a night transaction
+has twice the odds of being fraud, holding the other factors constant.
+
+Leakage check: 'sender account emptied' (a balance-based feature) vs fraud:
+       fraud
+emptied     0     1
+      0 57.28  2.45
+      1 42.72 97.55
+97.6% of frauds empty the sender's account vs 42.7% of genuine transactions:
+a very strong signal, but one that exists only because fraudulent transactions
+were cancelled (dataset authors' warning). It is therefore treated as possible
+DATA LEAKAGE and tested in train_model.py by comparing models with and without it.
