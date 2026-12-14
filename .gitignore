@@ -11,3 +11,4 @@ __pycache__/
 .RData
 .Rproj.user/
 dashboard/*.pbix
+data/excel_full/
